@@ -1,0 +1,31 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find project
+        run: |
+          ZIP=$(find . -maxdepth 2 -iname "*.zip" | head -n 1)
+          if [ -n "$ZIP" ]; then unzip -o "$ZIP" -d src; ROOT=src; else ROOT=.; fi
+          PUB=$(find "$ROOT" -name pubspec.yaml | head -n 1)
+          if [ -z "$PUB" ]; then echo "pubspec.yaml not found"; exit 1; fi
+          echo "APP_DIR=$(dirname "$PUB")" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Build APK
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          flutter create --platforms=android --org com.gitawall --project-name gitawall .
+          cp -R android_overlay/. android/
+          flutter pub get
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitawall-apk
+          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
